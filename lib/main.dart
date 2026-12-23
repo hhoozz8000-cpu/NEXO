@@ -46,7 +46,7 @@ class HomePage extends StatelessWidget {
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 25,
-                fontWeight: FontWeight.bold,
+                fontWeight: FontWeight.bold, 
                 letterSpacing: 3,
               ),
             ),
