@@ -26,7 +26,11 @@ jobs:
           channel: stable
 
       - name: Install dependencies
-        run: flutter pub get
+           - name: Generate Android platform
+        run: flutter create --platforms=android .
+
+      - name: Install dependencies
+        run: flutter pub get   run: flutter pub get
 
       - name: Build NEXO APK
         run: flutter build apk --release
