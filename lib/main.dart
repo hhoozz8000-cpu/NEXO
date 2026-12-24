@@ -12,10 +12,7 @@ class NexoApp extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'NEXO',
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: const Color(0xFF09090D),
-        primaryColor: const Color(0xFF8B5CF6),
-      ),
+      theme: ThemeData.dark(),
       home: const NexoHome(),
     );
   }
@@ -27,23 +24,24 @@ class NexoHome extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF090711),
       body: SafeArea(
         child: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               const Icon(
-                Icons.chat_bubble_rounded,
-                color: Color(0xFF9B5CFF),
+                Icons.bolt,
+                color: Colors.purpleAccent,
                 size: 75,
               ),
               const SizedBox(height: 20),
               const Text(
                 'NEXO',
                 style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 38,
+                  fontSize: 42,
                   fontWeight: FontWeight.bold,
+                  color: Colors.white,
                   letterSpacing: 5,
                 ),
               ),
@@ -51,9 +49,21 @@ class NexoHome extends StatelessWidget {
               const Text(
                 'Connect Without Limits',
                 style: TextStyle(
-                  color: Colors.white54,
-                  fontSize: 15,
+                  color: Colors.purpleAccent,
+                  fontSize: 16,
                 ),
+              ),
+              const SizedBox(height: 40),
+              ElevatedButton(
+                onPressed: () {},
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.deepPurple,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 55,
+                    vertical: 16,
+                  ),
+                ),
+                child: const Text('GET STARTED'),
               ),
             ],
           ),
