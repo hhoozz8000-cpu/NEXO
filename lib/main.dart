@@ -1,4 +1,7 @@
+
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 void main() {
   runApp(const NexoApp());
@@ -34,7 +37,6 @@ class WelcomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: bg,
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -99,8 +101,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     super.dispose();
   }
 
-  Widget field(String label, IconData icon, TextEditingController c,
-      {bool hidden = false}) {
+  Widget field(
+    String label,
+    IconData icon,
+    TextEditingController c, {
+    bool hidden = false,
+  }) {
     return TextField(
       controller: c,
       obscureText: hidden,
@@ -132,7 +138,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 15),
             const Text(
               'انضم إلى NEXO',
-              style: TextStyle(fontSize: 27, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                fontSize: 27,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             const SizedBox(height: 30),
             field('الاسم الكامل', Icons.person, name),
@@ -410,6 +419,13 @@ class ProfilePage extends StatelessWidget {
   }
 }
 
+class ChatMessage {
+  final String? text;
+  final File? image;
+
+  ChatMessage({this.text, this.image});
+}
+
 class ConversationPage extends StatefulWidget {
   final String name;
 
@@ -421,12 +437,48 @@ class ConversationPage extends StatefulWidget {
 
 class _ConversationPageState extends State<ConversationPage> {
   final controller = TextEditingController();
-  final messages = <String>[];
+  final picker = ImagePicker();
+  final List<ChatMessage> messages = [];
 
   @override
   void dispose() {
     controller.dispose();
     super.dispose();
+  }
+
+  Future<void> pickImage() async {
+    try {
+      final XFile? pickedFile = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+      );
+
+      if (pickedFile == null || !mounted) return;
+
+      setState(() {
+        messages.add(
+          ChatMessage(image: File(pickedFile.path)),
+        );
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تعذر اختيار الصورة'),
+        ),
+      );
+    }
+  }
+
+  void sendMessage() {
+    final text = controller.text.trim();
+    if (text.isEmpty) return;
+
+    setState(() {
+      messages.add(ChatMessage(text: text));
+      controller.clear();
+    });
   }
 
   @override
@@ -435,36 +487,73 @@ class _ConversationPageState extends State<ConversationPage> {
       appBar: AppBar(
         backgroundColor: bg,
         title: Text(widget.name),
+        actions: [
+          IconButton(
+            onPressed: () {},
+            icon: const Icon(Icons.call, color: purple),
+          ),
+          IconButton(
+            onPressed: () {},
+            icon: const Icon(Icons.videocam, color: purple),
+          ),
+        ],
       ),
       body: Column(
         children: [
           Expanded(
-            child: ListView(
+            child: ListView.builder(
               padding: const EdgeInsets.all(15),
-              children: [
-                for (final message in messages)
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: Container(
-                      margin: const EdgeInsets.symmetric(vertical: 5),
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: purple,
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                      child: Text(message),
+              itemCount: messages.length,
+              itemBuilder: (context, index) {
+                final message = messages[index];
+
+                return Align(
+                  alignment: Alignment.centerRight,
+                  child: Container(
+                    margin: const EdgeInsets.symmetric(vertical: 6),
+                    padding: const EdgeInsets.all(10),
+                    constraints: const BoxConstraints(maxWidth: 260),
+                    decoration: BoxDecoration(
+                      color: purple,
+                      borderRadius: BorderRadius.circular(15),
                     ),
+                    child: message.image != null
+                        ? ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: Image.file(
+                              message.image!,
+                              width: 220,
+                              fit: BoxFit.cover,
+                            ),
+                          )
+                        : Text(
+                            message.text ?? '',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                            ),
+                          ),
                   ),
-              ],
+                );
+              },
             ),
           ),
           Padding(
             padding: const EdgeInsets.all(12),
             child: Row(
               children: [
+                IconButton(
+                  onPressed: pickImage,
+                  icon: const Icon(
+                    Icons.image,
+                    color: purple,
+                    size: 28,
+                  ),
+                ),
                 Expanded(
                   child: TextField(
                     controller: controller,
+                    onSubmitted: (_) => sendMessage(),
                     decoration: InputDecoration(
                       hintText: 'اكتب رسالة...',
                       filled: true,
@@ -477,14 +566,11 @@ class _ConversationPageState extends State<ConversationPage> {
                   ),
                 ),
                 IconButton(
-                  icon: const Icon(Icons.send, color: purple),
-                  onPressed: () {
-                    if (controller.text.trim().isEmpty) return;
-                    setState(() {
-                      messages.add(controller.text.trim());
-                      controller.clear();
-                    });
-                  },
+                  onPressed: sendMessage,
+                  icon: const Icon(
+                    Icons.send,
+                    color: purple,
+                  ),
                 ),
               ],
             ),
