@@ -1,3 +1,4 @@
+Dart
 
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -66,10 +67,7 @@ class FirebaseErrorScreen extends StatelessWidget {
                 style: TextStyle(fontSize: 22),
               ),
               const SizedBox(height: 15),
-              SelectableText(
-                error,
-                textAlign: TextAlign.center,
-              ),
+              SelectableText(error, textAlign: TextAlign.center),
             ],
           ),
         ),
@@ -77,8 +75,6 @@ class FirebaseErrorScreen extends StatelessWidget {
     );
   }
 }
-
-// تحديد حالة تسجيل الدخول
 
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
@@ -98,9 +94,7 @@ class AuthGate extends StatelessWidget {
 
         final user = snapshot.data;
 
-        if (user == null) {
-          return const WelcomeScreen();
-        }
+        if (user == null) return const WelcomeScreen();
 
         return HomeScreen(
           userName: user.displayName ??
@@ -111,8 +105,6 @@ class AuthGate extends StatelessWidget {
     );
   }
 }
-
-// شاشة البداية
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -163,8 +155,6 @@ class WelcomeScreen extends StatelessWidget {
     );
   }
 }
-
-// إنشاء حساب حقيقي
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
@@ -276,9 +266,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
-          builder: (_) => HomeScreen(
-            userName: name.text.trim(),
-          ),
+          builder: (_) => HomeScreen(userName: name.text.trim()),
         ),
         (route) => false,
       );
@@ -353,9 +341,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 ),
                 onPressed: loading ? null : createAccount,
                 child: loading
-                    ? const CircularProgressIndicator(
-                        color: Colors.white,
-                      )
+                    ? const CircularProgressIndicator(color: Colors.white)
                     : const Text(
                         'إنشاء حساب',
                         style: TextStyle(fontSize: 18),
@@ -368,8 +354,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 }
-
-// الصفحة الرئيسية
 
 class HomeScreen extends StatefulWidget {
   final String userName;
@@ -400,10 +384,7 @@ class _HomeScreenState extends State<HomeScreen> {
       const ChatsPage(),
       const FriendsPage(),
       const ContactsPage(),
-      ProfilePage(
-        userName: widget.userName,
-        onLogout: logout,
-      ),
+      ProfilePage(userName: widget.userName, onLogout: logout),
     ];
 
     return Scaffold(
@@ -480,8 +461,6 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-// المحادثات
-
 class ChatsPage extends StatelessWidget {
   const ChatsPage({super.key});
 
@@ -514,9 +493,7 @@ class ChatsPage extends StatelessWidget {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (_) => ConversationPage(
-                      name: chat['name']!,
-                    ),
+                    builder: (_) => ConversationPage(name: chat['name']!),
                   ),
                 );
               },
@@ -526,8 +503,6 @@ class ChatsPage extends StatelessWidget {
     );
   }
 }
-
-// الأصدقاء
 
 class FriendsPage extends StatelessWidget {
   const FriendsPage({super.key});
@@ -552,8 +527,6 @@ class FriendsPage extends StatelessWidget {
   }
 }
 
-// جهات الاتصال
-
 class ContactsPage extends StatelessWidget {
   const ContactsPage({super.key});
 
@@ -576,8 +549,6 @@ class ContactsPage extends StatelessWidget {
     );
   }
 }
-
-// الملف الشخصي
 
 class ProfilePage extends StatelessWidget {
   final String userName;
@@ -618,17 +589,13 @@ class ProfilePage extends StatelessWidget {
             onPressed: onLogout,
             icon: const Icon(Icons.logout),
             label: const Text('تسجيل الخروج'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: purple,
-            ),
+            style: ElevatedButton.styleFrom(backgroundColor: purple),
           ),
         ],
       ),
     );
   }
 }
-
-// الرسائل المحلية
 
 class ChatMessage {
   final String? text;
@@ -667,17 +634,13 @@ class _ConversationPageState extends State<ConversationPage> {
       if (pickedFile == null || !mounted) return;
 
       setState(() {
-        messages.add(
-          ChatMessage(image: File(pickedFile.path)),
-        );
+        messages.add(ChatMessage(image: File(pickedFile.path)));
       });
     } catch (e) {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تعذر اختيار الصورة'),
-        ),
+        const SnackBar(content: Text('تعذر اختيار الصورة')),
       );
     }
   }
@@ -750,4 +713,43 @@ class _ConversationPageState extends State<ConversationPage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(1
+            padding: const EdgeInsets.all(10),
+            child: Row(
+              children: [
+                IconButton(
+                  onPressed: pickImage,
+                  icon: const Icon(Icons.image, color: purple),
+                ),
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    decoration: InputDecoration(
+                      hintText: 'اكتب رسالتك...',
+                      filled: true,
+                        fillColor: panel,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(25),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                CircleAvatar(
+                  backgroundColor: purple,
+                  child: IconButton(
+                    onPressed: sendMessage,
+                    icon: const Icon(
+                      Icons.send,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
