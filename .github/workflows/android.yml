@@ -1,35 +1,41 @@
+
 name: Build NEXO APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [ "main" ]
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@v4
 
-      - name: Setup Java 21
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '21'
+          java-version: '17'
 
-      - uses: subosito/flutter-action@v2
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
         with:
           channel: stable
+          cache: true
 
-      - name: Create Android project files
-        run: flutter create --platforms=android .
+      - name: Check Flutter
+        run: flutter doctor -v
 
-      - name: Install packages
+      - name: Get packages
         run: flutter pub get
 
-      - name: Build APK
+      - name: Build NEXO APK
         run: flutter build apk --debug
 
-      - name: Upload APK
+      - name: Upload NEXO APK
         uses: actions/upload-artifact@v4
         with:
           name: NEXO-APK
