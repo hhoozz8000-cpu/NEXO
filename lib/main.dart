@@ -2,9 +2,19 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
-void main() {
-  runApp(const NexoApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  try {
+    await Firebase.initializeApp();
+    runApp(const NexoApp());
+  } catch (e) {
+    runApp(NexoApp(firebaseError: e.toString()));
+  }
 }
 
 const bg = Color(0xFF090711);
@@ -12,7 +22,9 @@ const panel = Color(0xFF191622);
 const purple = Color(0xFF8B5CF6);
 
 class NexoApp extends StatelessWidget {
-  const NexoApp({super.key});
+  final String? firebaseError;
+
+  const NexoApp({super.key, this.firebaseError});
 
   @override
   Widget build(BuildContext context) {
@@ -26,10 +38,81 @@ class NexoApp extends StatelessWidget {
           surface: panel,
         ),
       ),
-      home: const WelcomeScreen(),
+      home: firebaseError != null
+          ? FirebaseErrorScreen(error: firebaseError!)
+          : const AuthGate(),
     );
   }
 }
+
+class FirebaseErrorScreen extends StatelessWidget {
+  final String error;
+
+  const FirebaseErrorScreen({super.key, required this.error});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(25),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.cloud_off, color: purple, size: 65),
+              const SizedBox(height: 20),
+              const Text(
+                'تعذر الاتصال بـ Firebase',
+                style: TextStyle(fontSize: 22),
+              ),
+              const SizedBox(height: 15),
+              SelectableText(
+                error,
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// تحديد حالة تسجيل الدخول
+
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(color: purple),
+            ),
+          );
+        }
+
+        final user = snapshot.data;
+
+        if (user == null) {
+          return const WelcomeScreen();
+        }
+
+        return HomeScreen(
+          userName: user.displayName ??
+              user.email?.split('@').first ??
+              'NEXO User',
+        );
+      },
+    );
+  }
+}
+
+// شاشة البداية
 
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
@@ -81,6 +164,8 @@ class WelcomeScreen extends StatelessWidget {
   }
 }
 
+// إنشاء حساب حقيقي
+
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -91,12 +176,16 @@ class RegisterScreen extends StatefulWidget {
 class _RegisterScreenState extends State<RegisterScreen> {
   final name = TextEditingController();
   final username = TextEditingController();
+  final email = TextEditingController();
   final password = TextEditingController();
+
+  bool loading = false;
 
   @override
   void dispose() {
     name.dispose();
     username.dispose();
+    email.dispose();
     password.dispose();
     super.dispose();
   }
@@ -104,12 +193,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
   Widget field(
     String label,
     IconData icon,
-    TextEditingController c, {
+    TextEditingController controller, {
     bool hidden = false,
   }) {
     return TextField(
-      controller: c,
+      controller: controller,
       obscureText: hidden,
+      keyboardType: label == 'البريد الإلكتروني'
+          ? TextInputType.emailAddress
+          : TextInputType.text,
       decoration: InputDecoration(
         labelText: label,
         prefixIcon: Icon(icon, color: purple),
@@ -121,6 +213,106 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> createAccount() async {
+    if (name.text.trim().isEmpty ||
+        username.text.trim().isEmpty ||
+        email.text.trim().isEmpty ||
+        password.text.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('يرجى ملء جميع الحقول')),
+      );
+      return;
+    }
+
+    if (password.text.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('كلمة المرور يجب أن تكون 6 أحرف على الأقل'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      final credential =
+          await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: email.text.trim(),
+        password: password.text,
+      );
+
+      final user = credential.user!;
+
+      await user.updateDisplayName(name.text.trim());
+
+      try {
+        await FirebaseFirestore.instance
+            .collection('users')
+            .doc(user.uid)
+            .set({
+          'uid': user.uid,
+          'name': name.text.trim(),
+          'username': username.text.trim(),
+          'email': email.text.trim(),
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } on FirebaseException {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'تم إنشاء الحساب، لكن تعذر حفظ الملف الشخصي. سنراجع إعدادات قاعدة البيانات.',
+              ),
+            ),
+          );
+        }
+      }
+
+      if (!mounted) return;
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => HomeScreen(
+            userName: name.text.trim(),
+          ),
+        ),
+        (route) => false,
+      );
+    } on FirebaseAuthException catch (e) {
+      String message = 'حدث خطأ، حاول مرة أخرى';
+
+      if (e.code == 'email-already-in-use') {
+        message = 'هذا البريد الإلكتروني مسجل مسبقاً';
+      } else if (e.code == 'invalid-email') {
+        message = 'البريد الإلكتروني غير صحيح';
+      } else if (e.code == 'weak-password') {
+        message = 'كلمة المرور ضعيفة';
+      } else if (e.code == 'operation-not-allowed') {
+        message = 'تسجيل البريد الإلكتروني غير مفعّل في Firebase';
+      } else if (e.code == 'network-request-failed') {
+        message = 'تحقق من اتصال الإنترنت';
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(message)),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('حدث خطأ: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => loading = false);
+      }
+    }
   }
 
   @override
@@ -148,6 +340,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
             const SizedBox(height: 18),
             field('اسم المستخدم', Icons.alternate_email, username),
             const SizedBox(height: 18),
+            field('البريد الإلكتروني', Icons.email, email),
+            const SizedBox(height: 18),
             field('كلمة المرور', Icons.lock, password, hidden: true),
             const SizedBox(height: 30),
             SizedBox(
@@ -157,31 +351,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 style: ElevatedButton.styleFrom(
                   backgroundColor: purple,
                 ),
-                onPressed: () {
-                  if (name.text.trim().isEmpty ||
-                      username.text.trim().isEmpty ||
-                      password.text.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('يرجى ملء جميع الحقول'),
+                onPressed: loading ? null : createAccount,
+                child: loading
+                    ? const CircularProgressIndicator(
+                        color: Colors.white,
+                      )
+                    : const Text(
+                        'إنشاء حساب',
+                        style: TextStyle(fontSize: 18),
                       ),
-                    );
-                    return;
-                  }
-
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => HomeScreen(
-                        userName: name.text.trim(),
-                      ),
-                    ),
-                  );
-                },
-                child: const Text(
-                  'إنشاء حساب',
-                  style: TextStyle(fontSize: 18),
-                ),
               ),
             ),
           ],
@@ -190,6 +368,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 }
+
+// الصفحة الرئيسية
 
 class HomeScreen extends StatefulWidget {
   final String userName;
@@ -210,13 +390,20 @@ class _HomeScreenState extends State<HomeScreen> {
     'حسابي',
   ];
 
+  Future<void> logout() async {
+    await FirebaseAuth.instance.signOut();
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
       const ChatsPage(),
       const FriendsPage(),
       const ContactsPage(),
-      ProfilePage(userName: widget.userName),
+      ProfilePage(
+        userName: widget.userName,
+        onLogout: logout,
+      ),
     ];
 
     return Scaffold(
@@ -293,6 +480,8 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+// المحادثات
+
 class ChatsPage extends StatelessWidget {
   const ChatsPage({super.key});
 
@@ -338,6 +527,8 @@ class ChatsPage extends StatelessWidget {
   }
 }
 
+// الأصدقاء
+
 class FriendsPage extends StatelessWidget {
   const FriendsPage({super.key});
 
@@ -360,6 +551,8 @@ class FriendsPage extends StatelessWidget {
     );
   }
 }
+
+// جهات الاتصال
 
 class ContactsPage extends StatelessWidget {
   const ContactsPage({super.key});
@@ -384,10 +577,17 @@ class ContactsPage extends StatelessWidget {
   }
 }
 
+// الملف الشخصي
+
 class ProfilePage extends StatelessWidget {
   final String userName;
+  final VoidCallback onLogout;
 
-  const ProfilePage({super.key, required this.userName});
+  const ProfilePage({
+    super.key,
+    required this.userName,
+    required this.onLogout,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -413,11 +613,22 @@ class ProfilePage extends StatelessWidget {
             'عضو في NEXO',
             style: TextStyle(color: Colors.white54),
           ),
+          const SizedBox(height: 30),
+          ElevatedButton.icon(
+            onPressed: onLogout,
+            icon: const Icon(Icons.logout),
+            label: const Text('تسجيل الخروج'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: purple,
+            ),
+          ),
         ],
       ),
     );
   }
 }
+
+// الرسائل المحلية
 
 class ChatMessage {
   final String? text;
@@ -539,44 +750,4 @@ class _ConversationPageState extends State<ConversationPage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                IconButton(
-                  onPressed: pickImage,
-                  icon: const Icon(
-                    Icons.image,
-                    color: purple,
-                    size: 28,
-                  ),
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: controller,
-                    onSubmitted: (_) => sendMessage(),
-                    decoration: InputDecoration(
-                      hintText: 'اكتب رسالة...',
-                      filled: true,
-                      fillColor: panel,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(25),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: sendMessage,
-                  icon: const Icon(
-                    Icons.send,
-                    color: purple,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+            padding: const EdgeInsets.all(1
