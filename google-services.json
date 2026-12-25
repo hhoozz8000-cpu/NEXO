@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "283400687311",
+    "project_id": "nexo-2acde",
+    "storage_bucket": "nexo-2acde.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:283400687311:android:9ec8e4a5072df4ebddb1ba",
+        "android_client_info": {
+          "package_name": "com.nexo.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBtKwi0lQm7fpE6x2pwWP-XTdTEB73NJVA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
