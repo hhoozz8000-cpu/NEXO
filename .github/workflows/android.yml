@@ -1,3 +1,4 @@
+
 name: Build NEXO APK
 
 on:
@@ -32,6 +33,90 @@ jobs:
         run: |
           mkdir -p android/app
           cp google-services.json android/app/google-services.json
+
+      - name: Configure Firebase Gradle
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          settings = next((p for p in [
+              Path("android/settings.gradle.kts"),
+              Path("android/settings.gradle")
+          ] if p.exists()), None)
+
+          app = next((p for p in [
+              Path("android/app/build.gradle.kts"),
+              Path("android/app/build.gradle")
+          ] if p.exists()), None)
+
+          if not settings or not app:
+              raise SystemExit("Android Gradle files not found")
+
+          def add_plugin(path, line, marker):
+              text = path.read_text()
+              if marker in text:
+                  return
+              lines = text.splitlines()
+              start = next((i for i, s in enumerate(lines)
+                            if s.strip() == "plugins {"), None)
+              if start is None:
+                  raise SystemExit(f"No plugins block in {path}")
+              end = next(i for i in range(start + 1, len(lines))
+                         if lines[i].strip() == "}")
+              lines.insert(end, "    " + line)
+              path.write_text("\n".join(lines) + "\n")
+
+          if settings.suffix == ".kts":
+              add_plugin(
+                  settings,
+                  'id("com.google.gms.google-services") version "4.6.0" apply false',
+                  'com.google.gms.google-services'
+              )
+              add_plugin(
+                  app,
+                  'id("com.google.gms.google-services")',
+                  'com.google.gms.google-services'
+              )
+          else:
+              add_plugin(
+                  settings,
+                  "id 'com.google.gms.google-services' version '4.6.0' apply false",
+                  'com.google.gms.google-services'
+              )
+              add_plugin(
+                  app,
+                  "id 'com.google.gms.google-services'",
+                  'com.google.gms.google-services'
+              )
+
+          text = app.read_text()
+          text = re.sub(
+              r'(?m)^(\s*namespace\s*=\s*)"[^"]+"',
+              r'\1"com.nexo.app"', text
+          )
+          text = re.sub(
+              r'(?m)^(\s*applicationId\s*=\s*)"[^"]+"',
+              r'\1"com.nexo.app"', text
+          )
+          app.write_text(text)
+
+          for source in Path("android/app/src/main").rglob("MainActivity.kt"):
+              content = source.read_text()
+              content = re.sub(
+                  r'(?m)^package\s+[\w.]+',
+                  'package com.nexo.app', content
+              )
+              source.write_text(content)
+              root = next((p for p in source.parents
+                           if p.name in ("kotlin", "java")), None)
+              if root:
+                  target = root / "com" / "nexo" / "app" / "MainActivity.kt"
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  if source != target:
+                      source.replace(target)
+              break
+          PY
 
       - name: Get packages
         run: flutter pub get
