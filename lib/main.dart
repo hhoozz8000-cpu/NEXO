@@ -10,46 +10,74 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  try {
-    await Firebase.initializeApp();
-    runApp(const NexoApp());
-  } catch (e) {
-    runApp(NexoApp(firebaseError: e.toString()));
-  }
+  runApp(const NexoApp());
 }
 
-const bg = Color(0xFF090711);
-const panel = Color(0xFF191622);
-const purple = Color(0xFF8B5CF6);
+class NexoApp extends StatefulWidget {
+  const NexoApp({super.key});
 
-class NexoApp extends StatelessWidget {
-  final String? firebaseError;
+  @override
+  State<NexoApp> createState() => _NexoAppState();
+}
 
-  const NexoApp({super.key, this.firebaseError});
+class _NexoAppState extends State<NexoApp> {
+  bool _loading = true;
+  Object? _firebaseError;
+
+  @override
+  void initState() {
+    super.initState();
+    _initializeFirebase();
+  }
+
+  Future<void> _initializeFirebase() async {
+    try {
+      await Firebase.initializeApp();
+    } catch (e) {
+      _firebaseError = e;
+    }
+
+    if (mounted) {
+      setState(() {
+        _loading = false;
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'NEXO',
-      theme: ThemeData.dark().copyWith(
-        scaffoldBackgroundColor: bg,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: const Color(0xFF090711),
+        primaryColor: const Color(0xFF8B5CF6),
         colorScheme: const ColorScheme.dark(
-          primary: purple,
-          surface: panel,
+          primary: Color(0xFF8B5CF6),
+          surface: Color(0xFF191622),
         ),
       ),
-      home: firebaseError != null
-          ? FirebaseErrorScreen(error: firebaseError!)
-          : const AuthGate(),
+      home: _loading
+          ? const Scaffold(
+              backgroundColor: Color(0xFF090711),
+              body: Center(
+                child: CircularProgressIndicator(
+                  color: Color(0xFF8B5CF6),
+                ),
+              ),
+            )
+          : _firebaseError != null
+              ? FirebaseErrorScreen(error: _firebaseError.toString())
+              : const AuthGate(),
     );
   }
 }
-
 class FirebaseErrorScreen extends StatelessWidget {
   final String error;
 
   const FirebaseErrorScreen({super.key, required this.error});
+
 
   @override
   Widget build(BuildContext context) {
