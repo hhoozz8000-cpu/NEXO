@@ -7,7 +7,12 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+const bg = Color(0xFF090711);
+const panel = Color(0xFF191622);
+const purple = Color(0xFF8B5CF6);
+
 Future<void> main() async {
+  
   WidgetsFlutterBinding.ensureInitialized();
 
   runApp(const NexoApp());
